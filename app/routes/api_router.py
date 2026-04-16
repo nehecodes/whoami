@@ -1,7 +1,8 @@
 import logging
 import uuid7
 from typing import Annotated, Union, Optional
-from fastapi import APIRouter, HTTPException, status, Depends, Query
+from fastapi import APIRouter, status, Depends, Query
+from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.utils.utils import validate_name
 from app.database import get_db
@@ -11,6 +12,7 @@ from app.schemas.data_schema import (
     SuccessResponse,
     SuccessExistsResponse,
     ListResponse,
+    ErrorResponse,
 )
 from datetime import datetime, timezone
 from uuid import UUID
@@ -48,7 +50,7 @@ async def get_profile(
 
 @router.post(
     "/profiles",
-    response_model=Union[SuccessResponse, SuccessExistsResponse],
+    response_model=Union[SuccessResponse, SuccessExistsResponse, ErrorResponse],
     status_code=status.HTTP_201_CREATED,
 )
 async def create_profile(
@@ -58,7 +60,10 @@ async def create_profile(
     try:
         name = validate_name(name)
     except ValueError:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Name not valid")
+        return JSONResponse(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            content=ErrorResponse(message="Name not valid").model_dump(),
+        )
 
     response = await db_service.get_profile(name, db)
     if response.get("status") == "success":
@@ -67,22 +72,31 @@ async def create_profile(
     try:
         age = await agify.get_age(name)
         if "error" in age:
-            raise HTTPException(
+            return JSONResponse(
                 status_code=status.HTTP_502_BAD_GATEWAY,
-                detail="Agify returned an invalid response",
+                content=ErrorResponse(
+                    message="Agify returned an invalid response"
+                ).model_dump(),
             )
+
         gender = await genderize.get_gender(name)
         if "error" in gender:
-            raise HTTPException(
+            return JSONResponse(
                 status_code=status.HTTP_502_BAD_GATEWAY,
-                detail="Genderize returned an invalid response",
+                content=ErrorResponse(
+                    message="Genderize returned an invalid response"
+                ).model_dump(),
             )
+
         nationality = await nationalize.get_nationality(name)
         if "error" in nationality:
-            raise HTTPException(
+            return JSONResponse(
                 status_code=status.HTTP_502_BAD_GATEWAY,
-                detail="Nationalize returned an invalid response",
+                content=ErrorResponse(
+                    message="Nationalize returned an invalid response"
+                ).model_dump(),
             )
+
         result = {
             "id": uuid7.create(),
             **gender,
@@ -92,14 +106,12 @@ async def create_profile(
         }
         await db_service.post_profile(result, db)
         return SuccessResponse(data=result)
-    except HTTPException:
-        raise
+
     except Exception:
         logger.debug("An error occurred", exc_info=True)
-
-        raise HTTPException(
+        return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Some error occurred",
+            content=ErrorResponse(message="Some error occurred").model_dump(),
         )
 
 
