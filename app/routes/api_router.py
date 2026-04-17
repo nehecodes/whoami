@@ -28,12 +28,10 @@ async def get_profiles(
     name: Optional[str] = Query(default=None),
     gender: Optional[str] = Query(default=None),
     age_group: Optional[str] = Query(default=None),
+    country_id: Optional[str] = Query(default=None),
 ):
     response = await db_service.get_profiles(
-        db=db,
-        name=name,
-        gender=gender,
-        age_group=age_group,
+        db=db, name=name, gender=gender, age_group=age_group, country_id=country_id
     )
     return response
 

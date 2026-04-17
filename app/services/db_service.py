@@ -4,7 +4,9 @@ from app.models import data_model
 from uuid import UUID
 
 
-async def get_profiles(db: AsyncSession, name=None, gender=None, age_group=None):
+async def get_profiles(
+    db: AsyncSession, name=None, gender=None, age_group=None, country_id=None
+):
     query = select(data_model.WhoAmI)
 
     if name:
@@ -13,6 +15,8 @@ async def get_profiles(db: AsyncSession, name=None, gender=None, age_group=None)
         query = query.where(data_model.WhoAmI.gender.ilike(f"%{gender}%"))
     if age_group:
         query = query.where(data_model.WhoAmI.age_group.ilike(f"%{age_group}%"))
+    if country_id:
+        query = query.where(data_model.WhoAmI.country_id.ilike(f"%{country_id}%"))
 
     result = await db.execute(query)
     profiles = result.scalars().all()
